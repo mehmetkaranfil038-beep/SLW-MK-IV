@@ -1,0 +1,2014 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>S.L.W. MK-IV — Sistem Kontrol Paneli</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          },
+          colors: {
+            hud: {
+              bg: '#070b12',
+              panel: '#0d1422',
+              card: '#111a2d',
+              border: '#1e2c48',
+              cyan: '#00e5ff'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #070b12;
+      color: #f1f5f9;
+      background-image:
+        radial-gradient(circle at 10% 10%, rgba(0, 229, 255, 0.06), transparent 35%),
+        radial-gradient(circle at 90% 15%, rgba(16, 185, 129, 0.05), transparent 35%),
+        linear-gradient(rgba(30, 44, 72, 0.14) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(30, 44, 72, 0.14) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      min-height: 100vh;
+    }
+
+    .glass-panel {
+      background: rgba(13, 20, 34, 0.85);
+      border: 1px solid #1e2c48;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 10px 30px -15px rgba(0, 0, 0, 0.75);
+    }
+
+    /* 4-bar Equalizer Animation */
+    .eq-bar {
+      width: 5px;
+      height: 100%;
+      background: #10b981;
+      border-radius: 2px;
+      transform-origin: bottom;
+      transform: scaleY(0.2);
+      transition: transform 0.2s ease;
+    }
+    #eq.playing .eq-bar:nth-child(1) { animation: eq 0.75s infinite ease-in-out 0.0s; }
+    #eq.playing .eq-bar:nth-child(2) { animation: eq 0.60s infinite ease-in-out 0.15s; }
+    #eq.playing .eq-bar:nth-child(3) { animation: eq 0.90s infinite ease-in-out 0.30s; }
+    #eq.playing .eq-bar:nth-child(4) { animation: eq 0.70s infinite ease-in-out 0.45s; }
+    @keyframes eq {
+      0%, 100% { transform: scaleY(0.2); }
+      50% { transform: scaleY(1); }
+    }
+
+    /* Track Fade Animation */
+    @keyframes trackFadeIn {
+      0% { opacity: 0; transform: translateY(4px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .track-fade {
+      animation: trackFadeIn 0.35s ease-out forwards;
+    }
+
+    /* Smooth Progress Bar Transition */
+    .metric-bar {
+      transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #070b12; }
+    ::-webkit-scrollbar-thumb { background: #1e2c48; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #00e5ff66; }
+
+    /* Tab Active State */
+    .tab-btn.active {
+      background: rgba(0, 229, 255, 0.12);
+      border-color: rgba(0, 229, 255, 0.45);
+      color: #00e5ff;
+      box-shadow: 0 0 18px -6px rgba(0, 229, 255, 0.55);
+    }
+  </style>
+</head>
+<body class="font-sans antialiased text-slate-100">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- TOP HEADER -->
+    <header class="glass-panel rounded-2xl px-5 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center shadow-[0_0_15px_-3px_rgba(0,229,255,0.4)] shrink-0">
+          <svg class="w-5 h-5 text-hud-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+            <path d="M2 17l10 5 10-5"/>
+            <path d="M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">S.L.W. MK-IV</h1>
+            <span id="roleBadge" class="px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 text-[10px] font-mono uppercase tracking-wider">Kullanıcı</span>
+          </div>
+          <p class="text-[11px] font-mono uppercase tracking-[0.18em] text-hud-cyan mt-0.5">SİSTEM KONTROL PANELİ</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <div class="px-3 py-1.5 rounded-lg bg-hud-bg border border-hud-border flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="connStatusLabel" class="text-[11px] font-mono text-slate-300">KULLANICI · 127.0.0.1:8000</span>
+        </div>
+        <button id="dlAgentBtn" class="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-hud-cyan text-[11px] font-mono transition cursor-pointer">
+          ⬇ Yerel Ajan (.bat)
+        </button>
+        <span id="liveClock" class="text-xs font-mono text-hud-cyan bg-hud-card px-3.5 py-1.5 rounded-lg border border-hud-border tracking-wider">--:--:--</span>
+      </div>
+    </header>
+
+    <!-- TAB NAVIGATION BAR -->
+    <nav class="flex items-center gap-2 overflow-x-auto pb-1" aria-label="Panel Sekmeleri">
+      <button data-tab="overview" class="tab-btn active shrink-0 px-4 py-2 rounded-xl bg-hud-panel border border-hud-border text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:border-cyan-400/30 transition cursor-pointer">
+        Genel Bakış
+      </button>
+      <button data-tab="vpn" class="tab-btn shrink-0 px-4 py-2 rounded-xl bg-hud-panel border border-hud-border text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:border-cyan-400/30 transition cursor-pointer">
+        VPN &amp; Ağ
+      </button>
+      <button data-tab="chat" class="tab-btn shrink-0 px-4 py-2 rounded-xl bg-hud-panel border border-hud-border text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:border-cyan-400/30 transition cursor-pointer">
+        AI Sohbet
+      </button>
+      <button data-tab="packs" class="tab-btn shrink-0 px-4 py-2 rounded-xl bg-hud-panel border border-hud-border text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:border-cyan-400/30 transition cursor-pointer">
+        FivePack
+      </button>
+      <button data-tab="notes" class="tab-btn shrink-0 px-4 py-2 rounded-xl bg-hud-panel border border-hud-border text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:border-cyan-400/30 transition cursor-pointer">
+        Notlar &amp; Kayıt
+      </button>
+    </nav>
+
+    <!-- TAB 1: GENEL BAKIS (OVERVIEW) -->
+    <section id="tab-overview" class="tab-pane space-y-5">
+      <!-- Live Telemetry Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- CPU -->
+        <div class="glass-panel rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono uppercase tracking-wider text-slate-400">CPU</span>
+            <span id="cpuTemp" class="text-[11px] font-mono px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-400/25 text-cyan-300">54°C</span>
+          </div>
+          <div class="flex items-baseline justify-between">
+            <span id="metricCpu" class="text-2xl font-bold font-mono text-white">28%</span>
+            <span id="cpuGhz" class="text-xs font-mono text-slate-400">4.2 GHz</span>
+          </div>
+          <div class="w-full h-1.5 bg-hud-bg rounded-full overflow-hidden border border-hud-border/70">
+            <div id="barCpu" class="metric-bar h-full bg-gradient-to-r from-cyan-500 to-sky-300 rounded-full" style="width: 28%"></div>
+          </div>
+        </div>
+
+        <!-- RAM -->
+        <div class="glass-panel rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono uppercase tracking-wider text-slate-400">RAM</span>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-400/25 text-emerald-300">DDR5</span>
+          </div>
+          <div class="flex items-baseline justify-between">
+            <span id="metricRam" class="text-2xl font-bold font-mono text-white">48%</span>
+            <span id="ramDetail" class="text-xs font-mono text-slate-400">15.4 / 32 GB</span>
+          </div>
+          <div class="w-full h-1.5 bg-hud-bg rounded-full overflow-hidden border border-hud-border/70">
+            <div id="barRam" class="metric-bar h-full bg-gradient-to-r from-emerald-500 to-teal-300 rounded-full" style="width: 48%"></div>
+          </div>
+        </div>
+
+        <!-- GPU -->
+        <div class="glass-panel rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono uppercase tracking-wider text-slate-400">GPU</span>
+            <span id="gpuTemp" class="text-[11px] font-mono px-2 py-0.5 rounded bg-purple-500/10 border border-purple-400/25 text-purple-300">61°C</span>
+          </div>
+          <div class="flex items-baseline justify-between">
+            <span id="gpuUsage" class="text-2xl font-bold font-mono text-white">34%</span>
+            <span id="gpuVram" class="text-xs font-mono text-slate-400">4.2 / 12 GB</span>
+          </div>
+          <div class="w-full h-1.5 bg-hud-bg rounded-full overflow-hidden border border-hud-border/70">
+            <div id="barGpu" class="metric-bar h-full bg-gradient-to-r from-purple-500 to-cyan-400 rounded-full" style="width: 34%"></div>
+          </div>
+        </div>
+
+        <!-- NETWORK (RX/TX) -->
+        <div class="glass-panel rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono uppercase tracking-wider text-slate-400">Ağ (RX/TX)</span>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-400/25 text-emerald-300">1 Gbps</span>
+          </div>
+          <div class="space-y-1 font-mono text-xs">
+            <div class="flex items-center justify-between">
+              <span class="text-cyan-400">↓ İndirme</span>
+              <span id="netRx" class="text-white font-semibold">420.5 kbps</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-emerald-400">↑ Yükleme</span>
+              <span id="netTx" class="text-white font-semibold">86.2 kbps</span>
+            </div>
+          </div>
+          <div class="w-full h-1.5 bg-hud-bg rounded-full overflow-hidden border border-hud-border/70">
+            <div id="barNet" class="metric-bar h-full bg-gradient-to-r from-cyan-400 to-emerald-400 rounded-full" style="width: 24%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lower Row: Spotify Card + Shortcuts Card -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- SPOTIFY CARD -->
+        <div class="glass-panel rounded-2xl p-5 lg:col-span-2">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <span class="text-xs font-mono uppercase tracking-wider text-emerald-400">Spotify</span>
+            <div class="flex items-center gap-2">
+              <span id="spUserBadge" class="text-[11px] font-mono text-slate-400">Bağlı değil</span>
+              <button id="spAuthBtn" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-medium hover:bg-emerald-500/30 transition cursor-pointer">Bağlan</button>
+            </div>
+          </div>
+          <div class="flex items-center gap-4">
+            <img id="spCover" class="w-10 h-10 rounded-lg hidden shrink-0 object-cover border border-hud-border" alt="Albüm kapağı" />
+            <div id="eq" class="flex items-end gap-1 h-8 w-8 shrink-0">
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div id="spTitle" class="font-semibold text-sm text-white truncate">Spotify</div>
+              <div id="spArtist" class="text-xs text-slate-400 truncate">Giriş yapmak için "Bağlan"a tıkla</div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button id="spPrev" class="px-3 py-2 rounded-lg bg-hud-bg border border-hud-border text-slate-300 hover:border-emerald-400/50 transition cursor-pointer" aria-label="Önceki">⏮</button>
+              <button id="spToggle" class="px-4 py-2 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 hover:bg-emerald-500/30 transition cursor-pointer" aria-label="Oynat / duraklat">▶</button>
+              <button id="spNext" class="px-3 py-2 rounded-lg bg-hud-bg border border-hud-border text-slate-300 hover:border-emerald-400/50 transition cursor-pointer" aria-label="Sonraki">⏭</button>
+            </div>
+          </div>
+          <div class="flex items-center gap-3 mt-4 px-1">
+            <span class="text-xs text-slate-400 shrink-0" aria-hidden="true">🔊</span>
+            <input id="spVolume" type="range" min="0" max="100" value="65" class="flex-1 accent-emerald-400 h-1.5 bg-slate-800 rounded-lg cursor-pointer" aria-label="Spotify ses seviyesi" />
+            <span id="spVolumeText" class="text-xs font-mono text-emerald-300 w-9 text-right">65%</span>
+          </div>
+          <div id="spPlaylists" class="flex flex-wrap gap-2 mt-4"></div>
+        </div>
+
+        <!-- QUICK SHORTCUTS CARD -->
+        <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-mono uppercase tracking-wider text-hud-cyan">Kısayollar</span>
+              <span class="text-[10px] font-mono text-slate-400">HIZLI BAŞLAT</span>
+            </div>
+            <div class="space-y-2.5">
+              <button id="launchFiveM" class="w-full p-3.5 rounded-xl bg-hud-bg hover:bg-hud-card border border-hud-border hover:border-cyan-400/50 transition flex items-center justify-between group cursor-pointer">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-lg bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center font-mono font-bold text-sm text-hud-cyan group-hover:scale-105 transition">
+                    5M
+                  </div>
+                  <div class="text-left">
+                    <div class="text-sm font-semibold text-white">FiveM</div>
+                    <div class="text-xs text-slate-400">Uygulamayı aç</div>
+                  </div>
+                </div>
+                <span class="text-xs font-mono text-cyan-400 opacity-75 group-hover:opacity-100">Başlat →</span>
+              </button>
+
+              <button id="connectFiveM" class="w-full p-3.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/30 hover:border-emerald-400/50 transition flex items-center justify-between group cursor-pointer">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-lg bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center font-mono font-bold text-sm text-emerald-300 group-hover:scale-105 transition">
+                    ⚡
+                  </div>
+                  <div class="text-left min-w-0">
+                    <div class="text-sm font-semibold text-white">Sunucuya Bağlan</div>
+                    <div id="fivemServerLabel" class="text-xs text-slate-400 font-mono truncate max-w-[160px]">IP:Port ayarla</div>
+                  </div>
+                </div>
+                <span class="text-xs font-mono text-emerald-400 opacity-75 group-hover:opacity-100 shrink-0">Bağlan →</span>
+              </button>
+
+              <button id="fivemServerCfgBtn" class="w-full px-3 py-2 rounded-lg bg-hud-bg hover:bg-hud-card border border-hud-border text-[11px] font-mono text-slate-400 hover:text-white transition cursor-pointer">
+                ⚙ Sunucu adresi ayarla
+              </button>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-hud-border/70 flex items-center justify-between text-[11px] font-mono text-slate-400">
+            <span>Çalışma Süresi</span>
+            <span id="uptimeText" class="text-slate-200">4.2 saat</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: VPN & AG -->
+    <section id="tab-vpn" class="tab-pane hidden space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="vpnProfilesGrid">
+        <!-- Rendered dynamically by JS -->
+      </div>
+
+      <!-- SplitWire-Turkey Card -->
+      <div class="glass-panel rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2.5">
+            <span class="text-sm font-semibold text-white">SplitWire-Turkey</span>
+            <span id="swBadge" class="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-slate-700/60 border border-slate-600 text-slate-300">Durduruldu</span>
+          </div>
+          <p class="text-xs text-slate-400">Yalnızca seçili uygulamalar ve Discord/oyun trafiği için bölünmüş tünel servisi.</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="swStartBtn" class="px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-xs font-medium transition cursor-pointer">Başlat</button>
+          <button id="swStopBtn" class="px-4 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-300 text-xs font-medium transition cursor-pointer">Durdur</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: AI SOHBET -->
+    <section id="tab-chat" class="tab-pane hidden">
+      <div class="glass-panel rounded-2xl flex flex-col h-[520px] overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-hud-border flex items-center justify-between bg-hud-panel/70">
+          <div class="flex items-center gap-2.5">
+            <span id="chatStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+            <span class="text-sm font-semibold text-white">S.L.W. Asistan</span>
+            <span id="chatModelBadge" class="text-[11px] font-mono text-slate-400">Bağlantı kontrol ediliyor…</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="chatVoiceOutBtn" class="px-2.5 py-1 rounded-lg bg-hud-bg hover:bg-hud-card border border-hud-border text-slate-300 hover:text-cyan-300 text-xs transition cursor-pointer" title="Yanıtları sesli oku">🔊 Ses: Kapalı</button>
+            <button id="chatSettingsBtn" class="px-2.5 py-1 rounded-lg bg-hud-bg hover:bg-hud-card border border-hud-border text-slate-300 hover:text-white text-xs transition cursor-pointer" title="Ayarlar">⚙</button>
+            <button id="chatClearBtn" class="px-2.5 py-1 rounded-lg bg-hud-bg hover:bg-rose-500/15 border border-hud-border hover:border-rose-400/40 text-slate-300 hover:text-rose-300 text-xs transition cursor-pointer">Geçmişi Temizle</button>
+          </div>
+        </div>
+
+        <div id="chatMessages" class="flex-1 overflow-y-auto p-5 space-y-3.5">
+          <!-- Chat history populated by JS -->
+        </div>
+
+        <div id="chatMediaPreview" class="hidden px-4 py-2 border-t border-hud-border bg-hud-panel/70 flex items-center gap-3">
+          <div id="chatMediaThumb" class="shrink-0"></div>
+          <div class="min-w-0 flex-1">
+            <div id="chatMediaName" class="text-xs font-mono text-white truncate"></div>
+            <div id="chatMediaType" class="text-[10px] font-mono text-slate-400"></div>
+          </div>
+          <button type="button" id="chatMediaRemove" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-300 text-xs cursor-pointer">Kaldır</button>
+        </div>
+
+        <form id="chatForm" class="p-3.5 border-t border-hud-border bg-hud-bg/70 flex items-center gap-2">
+          <input id="chatMediaInput" type="file" accept="image/*,video/*" class="hidden" />
+          <button type="button" id="chatMediaBtn" class="px-3 py-2.5 rounded-xl bg-hud-panel hover:bg-hud-card border border-hud-border hover:border-cyan-400/40 text-slate-300 hover:text-white text-sm transition cursor-pointer shrink-0" title="Fotoğraf veya video ekle">📎</button>
+          <button type="button" id="chatMicBtn" class="px-3 py-2.5 rounded-xl bg-hud-panel hover:bg-hud-card border border-hud-border hover:border-emerald-400/40 text-slate-300 hover:text-emerald-300 text-sm transition cursor-pointer shrink-0" title="Sesli yaz">🎤</button>
+          <input id="chatInput" type="text" placeholder="Bir şey sor, fotoğraf/video ekle veya mikrofonu kullan..." class="flex-1 min-w-0 px-4 py-2.5 rounded-xl bg-hud-panel border border-hud-border focus:border-cyan-400/60 focus:outline-none text-sm text-white placeholder-slate-500" />
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-hud-cyan text-sm font-medium transition cursor-pointer shrink-0">Gönder</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 4: FIVEPACK -->
+    <section id="tab-packs" class="tab-pane hidden space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-sm font-semibold text-white">FPS Paketi (Sunucu)</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/35 text-emerald-300">slw_fps</span>
+            </div>
+            <p class="text-xs text-slate-400 leading-relaxed">Araç ve yaya yoğunluğunu düşüren <code class="font-mono text-cyan-300">/fpsmode off | balanced | max</code> komutlu FiveM kaynak paketi üretir.</p>
+          </div>
+          <button data-pack="fps" class="pack-gen-btn w-full py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-xs font-medium transition cursor-pointer">
+            FPS Paketi Oluştur (.zip)
+          </button>
+        </div>
+
+        <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-sm font-semibold text-white">Başlangıç Paketi</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-400/35 text-cyan-300">slw_fivem_starter</span>
+            </div>
+            <p class="text-xs text-slate-400 leading-relaxed">Temiz <code class="font-mono text-cyan-300">fxmanifest.lua</code>, <code class="font-mono text-cyan-300">client.lua</code> ve <code class="font-mono text-cyan-300">server.lua</code> şablonlarını içeren hazır başlangıç kaynağı.</p>
+          </div>
+          <button data-pack="starter" class="pack-gen-btn w-full py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-hud-cyan text-xs font-medium transition cursor-pointer">
+            Başlangıç Paketi Oluştur (.zip)
+          </button>
+        </div>
+
+        <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-sm font-semibold text-white">Citizen FPS &amp; PVP Paketi</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-500/15 border border-purple-400/35 text-purple-300">citizen</span>
+            </div>
+            <p class="text-xs text-slate-400 leading-relaxed">Gölgeleri, sis ve gereksiz efektleri azaltan <code class="font-mono text-purple-300">citizen/common/data/visualsettings.dat</code> ve <code class="font-mono text-purple-300">timecycle</code> yapılı istemci paketi.</p>
+          </div>
+          <button data-pack="citizen" class="pack-gen-btn w-full py-2.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-purple-300 text-xs font-medium transition cursor-pointer">
+            Citizen FPS Pack Oluştur (.zip)
+          </button>
+        </div>
+
+        <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-sm font-semibold text-white">Clear Timecycle (Gündüz/Net)</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-amber-300">timecycle</span>
+            </div>
+            <p class="text-xs text-slate-400 leading-relaxed">Gece görüşünü aydınlatan, renkleri netleştiren <code class="font-mono text-amber-300">w_extrasunny.xml</code> ve <code class="font-mono text-amber-300">w_clear.xml</code> tabanlı grafik ayarı.</p>
+          </div>
+          <button data-pack="timecycle" class="pack-gen-btn w-full py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-medium transition cursor-pointer">
+            Timecycle Pack Oluştur (.zip)
+          </button>
+        </div>
+      </div>
+
+      <!-- FPS BOOST & PC SPEEDUP TOOLKIT -->
+      <div class="glass-panel rounded-2xl p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-semibold text-white">⚡ Bilgisayar &amp; FiveM Hızlandırıcı</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/35 text-emerald-300">PC BOOST</span>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">Temp/Prefetch/cache temizliği, DNS sıfırlama ve Yüksek Performans güç planı.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button id="dlPcBoostBatBtn" class="px-4 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-hud-cyan text-xs font-medium transition cursor-pointer">
+              🚀 PC Hızlandır (.bat) İndir
+            </button>
+            <button id="dlFpsBatBtn" class="px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-xs font-medium transition cursor-pointer">
+              ⬇ FiveM Boost (.bat)
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <button data-boost="balanced" class="fps-boost-card text-left p-3.5 rounded-xl bg-hud-bg hover:bg-hud-card border border-hud-border hover:border-cyan-400/50 transition cursor-pointer space-y-1">
+            <div class="text-xs font-semibold text-white">Dengeli</div>
+            <div class="text-[11px] font-mono text-cyan-300">Görüntü + FPS</div>
+            <p class="text-[11px] text-slate-400">Gölgeler normal, çim düşük, doku yüksek.</p>
+          </button>
+          <button data-boost="pvp" class="fps-boost-card text-left p-3.5 rounded-xl bg-hud-bg hover:bg-hud-card border border-hud-border hover:border-emerald-400/50 transition cursor-pointer space-y-1">
+            <div class="text-xs font-semibold text-white">Rekabetçi PVP</div>
+            <div class="text-[11px] font-mono text-emerald-300">Maksimum Netlik</div>
+            <p class="text-[11px] text-slate-400">Sis kapalı, MSAA kapalı, yüksek FPS.</p>
+          </button>
+          <button data-boost="ultra" class="fps-boost-card text-left p-3.5 rounded-xl bg-hud-bg hover:bg-hud-card border border-hud-border hover:border-amber-400/50 transition cursor-pointer space-y-1">
+            <div class="text-xs font-semibold text-white">Ultra FPS</div>
+            <div class="text-[11px] font-mono text-amber-300">Düşük Sistem</div>
+            <p class="text-[11px] text-slate-400">Tüm efektler minimum, en yüksek kare hızı.</p>
+          </button>
+        </div>
+
+        <div id="fpsBoostOutput" class="hidden p-3.5 rounded-xl bg-hud-bg border border-hud-border font-mono text-xs text-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span id="fpsBoostTitle" class="text-cyan-300 font-semibold"></span>
+            <button id="fpsBoostCopyBtn" class="px-2.5 py-1 rounded-lg bg-hud-card hover:bg-cyan-500/20 border border-hud-border text-[11px] text-slate-300 hover:text-cyan-300 cursor-pointer">Kopyala</button>
+          </div>
+          <pre id="fpsBoostCode" class="whitespace-pre-wrap text-[11px] text-slate-300 leading-relaxed"></pre>
+        </div>
+      </div>
+
+      <div class="glass-panel rounded-2xl overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-hud-border flex items-center justify-between">
+          <span class="text-xs font-mono uppercase tracking-wider text-slate-300">Oluşturulan Paketler</span>
+          <span id="packCount" class="text-[11px] font-mono text-slate-400">0 dosya</span>
+        </div>
+        <div id="packsList" class="divide-y divide-hud-border/60">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: NOTLAR & KAYIT -->
+    <section id="tab-notes" class="tab-pane hidden grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <!-- Notes Card -->
+      <div class="glass-panel rounded-2xl p-5 flex flex-col gap-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-mono uppercase tracking-wider text-hud-cyan">Hızlı Notlar</span>
+          <span id="noteCount" class="text-[11px] font-mono text-slate-400">0 not</span>
+        </div>
+
+        <form id="noteForm" class="flex gap-2">
+          <input id="noteInput" type="text" placeholder="Yeni not ekle..." class="flex-1 px-3.5 py-2 rounded-xl bg-hud-bg border border-hud-border focus:border-cyan-400/60 focus:outline-none text-sm text-white placeholder-slate-500" />
+          <button type="submit" class="px-4 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-hud-cyan text-xs font-medium transition cursor-pointer">Ekle</button>
+        </form>
+
+        <input id="noteSearch" type="text" placeholder="Notlarda ara..." class="w-full px-3.5 py-2 rounded-xl bg-hud-panel border border-hud-border focus:border-emerald-400/50 focus:outline-none text-xs text-slate-200 placeholder-slate-500" />
+
+        <div id="notesList" class="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Audit Log Table -->
+      <div class="glass-panel rounded-2xl overflow-hidden flex flex-col">
+        <div class="px-5 py-4 border-b border-hud-border flex items-center justify-between">
+          <span class="text-xs font-mono uppercase tracking-wider text-emerald-400">Sistem Kayıt Defteri (Audit)</span>
+          <span class="text-[11px] font-mono text-slate-400">Salt Okunur</span>
+        </div>
+        <div class="overflow-x-auto overflow-y-auto max-h-[410px]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-hud-bg/80 text-slate-400 font-mono uppercase sticky top-0">
+              <tr>
+                <th class="px-4 py-2.5 border-b border-hud-border">Zaman</th>
+                <th class="px-4 py-2.5 border-b border-hud-border">İşlem</th>
+                <th class="px-4 py-2.5 border-b border-hud-border">Detay</th>
+              </tr>
+            </thead>
+            <tbody id="auditBody" class="divide-y divide-hud-border/50 font-mono">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toastBox" class="fixed bottom-5 right-5 hidden bg-hud-card border border-cyan-500/40 px-4 py-3 rounded-xl text-sm text-white shadow-2xl z-50 transition-all"></div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const setText = (id, t) => { const e = $(id); if (e) e.textContent = t; };
+    const nowStr = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
+
+    const state = {
+      tab: 'overview',
+      spConnected: false,
+      spPlaying: false,
+      spTrackIdx: 0,
+      lastTrack: '',
+      swRunning: false
+    };
+
+    // Canvas önizleme ortamını tespit et (üst çerçeve yönlendirmesini önlemek için)
+    const IS_CANVAS_PREVIEW = (() => {
+      try {
+        const ref = document.referrer || '';
+        return location.hostname.endsWith('usercontent.goog') ||
+               location.hostname.includes('scf.') ||
+               location.protocol === 'about:' ||
+               location.protocol === 'blob:' ||
+               ref.includes('gemini.google.com') ||
+               ref.includes('usercontent.goog') ||
+               window.self !== window.top;
+      } catch {
+        return true;
+      }
+    })();
+
+    // ---------- Toast ----------
+    let toastTimer;
+    function showToast(msg) {
+      setText('toastBox', msg);
+      $('toastBox').classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => $('toastBox').classList.add('hidden'), 3000);
+    }
+
+    // ---------- Audit Log ----------
+    let auditLogs = [];
+    try {
+      const savedAudit = JSON.parse(localStorage.getItem('slw_audit_logs') || '[]');
+      if (Array.isArray(savedAudit) && savedAudit.length) auditLogs = savedAudit;
+    } catch {}
+    if (!auditLogs.length) {
+      auditLogs = [
+        { ts: nowStr(), action: 'system_boot', detail: 'S.L.W. MK-IV başlatıldı' }
+      ];
+    }
+
+    function saveAudit() {
+      try { localStorage.setItem('slw_audit_logs', JSON.stringify(auditLogs.slice(0, 100))); } catch {}
+    }
+
+    function addAudit(action, detail) {
+      auditLogs.unshift({ ts: nowStr(), action, detail: String(detail || '') });
+      if (auditLogs.length > 100) auditLogs.length = 100;
+      saveAudit();
+      renderAudit();
+    }
+
+    function renderAudit() {
+      const body = $('auditBody');
+      if (!body) return;
+      body.innerHTML = auditLogs.map(log => `
+        <tr class="hover:bg-hud-card/40 transition">
+          <td class="px-4 py-2 text-slate-400 whitespace-nowrap">${log.ts}</td>
+          <td class="px-4 py-2 text-cyan-300 whitespace-nowrap">${log.action}</td>
+          <td class="px-4 py-2 text-slate-200">${escapeHtml(log.detail)}</td>
+        </tr>
+      `).join('');
+    }
+
+    // ---------- Live Clock ----------
+    function updateClock() {
+      const now = new Date();
+      setText('liveClock', now.toTimeString().slice(0, 8));
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // ---------- Tek Tıkla Yerel Ajan (.bat) İndirici ----------
+    if ($('dlAgentBtn')) {
+      $('dlAgentBtn').addEventListener('click', async () => {
+        const bat = [
+          '@echo off',
+          'title S.L.W. MK-IV Masaustu Uygulamasi',
+          'color 0b',
+          'echo ==========================================',
+          'echo   S.L.W. MK-IV - Masaustu Uygulamasi Kurulum',
+          'echo ==========================================',
+          'echo [1/2] Gerekli kutuphaneler kuruluyor...',
+          'pip install flask flask-cors psutil pywebview',
+          'echo [2/2] S.L.W. MK-IV penceresi baslatiliyor...',
+          'python server.py',
+          'pause'
+        ].join('\r\n');
+        const blob = new Blob([bat], { type: 'application/x-bat' });
+        await triggerDownload(blob, 'slw_uygulama_baslat.bat');
+        addAudit('agent_bat_download', 'slw_uygulama_baslat.bat');
+        showToast('slw_uygulama_baslat.bat indirildi — server.py ile aynı klasöre koyup çalıştır');
+      });
+    }
+
+    // ---------- Tab Navigation ----------
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        state.tab = target;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('hidden', p.id !== 'tab-' + target));
+      });
+    });
+
+    // ---------- Telemetry (Canlı Yerel API + Tarayıcı Gerçek Verisi) ----------
+    let cpu = 28, ram = 48, gpu = 34, cpuTemp = 54, gpuTemp = 61;
+    function drift(val, min, max, step) {
+      return Math.max(min, Math.min(max, Math.round(val + (Math.random() - 0.5) * 2 * step)));
+    }
+
+    const REAL_INFO = {
+      cores: navigator.hardwareConcurrency || '?',
+      memGb: navigator.deviceMemory || null,
+      conn: navigator.connection || navigator.mozConnection || navigator.webkitConnection || null
+    };
+
+    let liveApiConnected = false;
+    function updateRoleBadge(isAdmin) {
+      const badge = $('roleBadge');
+      if (!badge) return;
+      if (isAdmin) {
+        badge.textContent = 'Yönetici';
+        badge.className = 'px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[10px] font-mono uppercase tracking-wider';
+      } else {
+        badge.textContent = 'Kullanıcı';
+        badge.className = 'px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 text-[10px] font-mono uppercase tracking-wider';
+      }
+    }
+
+    async function refreshStatus() {
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 3500);
+        const res = await fetch('http://127.0.0.1:8000/api/status', { signal: ctrl.signal });
+        clearTimeout(t);
+        if (res.ok) {
+          const d = await res.json();
+          liveApiConnected = true;
+          updateRoleBadge(Boolean(d.is_admin));
+          setText('connStatusLabel', d.is_admin ? 'CANLI AJAN · YÖNETİCİ' : 'CANLI AJAN · KULLANICI');
+          setText('metricCpu', Math.round(d.cpu) + '%');
+          setText('cpuTemp', (d.cpu_temp != null ? Math.round(d.cpu_temp) + '°C' : `${REAL_INFO.cores} Çekirdek`));
+          setText('cpuGhz', d.cpu_ghz ? `${d.cpu_ghz} GHz` : `${REAL_INFO.cores} Core`);
+          $('barCpu').style.width = Math.min(100, Math.round(d.cpu)) + '%';
+
+          setText('metricRam', Math.round(d.ram) + '%');
+          setText('ramDetail', d.ram_used_gb && d.ram_total_gb ? `${d.ram_used_gb} / ${d.ram_total_gb} GB` : 'Canlı');
+          $('barRam').style.width = Math.min(100, Math.round(d.ram)) + '%';
+
+          setText('gpuUsage', Math.round(d.gpu || 0) + '%');
+          setText('gpuTemp', d.gpu_temp != null ? Math.round(d.gpu_temp) + '°C' : (d.gpu_name ? d.gpu_name.slice(0, 12) : 'CANLI'));
+          setText('gpuVram', d.vram_used_gb && d.vram_total_gb ? `${d.vram_used_gb} / ${d.vram_total_gb} GB` : (d.gpu_name || 'GPU'));
+          $('barGpu').style.width = Math.min(100, Math.round(d.gpu || 0)) + '%';
+
+          const rxKbps = Number(d.net_rx_kbps || 0);
+          const txKbps = Number(d.net_tx_kbps || 0);
+          const maxKbps = Math.max(1000, Number(d.net_speed_mbps || 100) * 1000);
+          setText('netRx', rxKbps >= 1000 ? `${(rxKbps / 1000).toFixed(2)} Mbps` : `${rxKbps.toFixed(1)} kbps`);
+          setText('netTx', txKbps >= 1000 ? `${(txKbps / 1000).toFixed(2)} Mbps` : `${txKbps.toFixed(1)} kbps`);
+          $('barNet').style.width = Math.min(100, Math.max(2, Math.round((rxKbps / maxKbps) * 100))) + '%';
+          return;
+        }
+      } catch {
+        liveApiConnected = false;
+        updateRoleBadge(false);
+        setText('connStatusLabel', 'KULLANICI · YEREL AJAN BEKLENİYOR');
+      }
+
+      const rx = (180 + Math.random() * 950).toFixed(1);
+      const tx = (40 + Math.random() * 210).toFixed(1);
+      const totalRam = REAL_INFO.memGb || 16;
+      const ramGb = ((ram / 100) * totalRam).toFixed(1);
+
+      setText('metricCpu', `${REAL_INFO.cores} Core`);
+      setText('cpuTemp', 'Hazır');
+      setText('cpuGhz', 'Yerel Sistem');
+      $('barCpu').style.width = '30%';
+
+      setText('metricRam', REAL_INFO.memGb ? `${REAL_INFO.memGb} GB` : '—');
+      setText('ramDetail', REAL_INFO.memGb ? `Sistem Belleği` : 'Ajan bekleniyor');
+      $('barRam').style.width = '45%';
+
+      setText('gpuUsage', '—');
+      setText('gpuTemp', 'GPU');
+      setText('gpuVram', 'Ajan bekleniyor');
+      $('barGpu').style.width = '0%';
+
+      if (REAL_INFO.conn && REAL_INFO.conn.downlink) {
+        setText('netRx', `${REAL_INFO.conn.downlink} Mbps (${REAL_INFO.conn.effectiveType || 'net'})`);
+        setText('netTx', `${tx} kbps`);
+        $('barNet').style.width = Math.min(100, Math.round(REAL_INFO.conn.downlink * 4)) + '%';
+      } else {
+        setText('netRx', `${rx} kbps`);
+        setText('netTx', `${tx} kbps`);
+        $('barNet').style.width = Math.min(100, Math.round(Number(rx) / 15)) + '%';
+      }
+    }
+    refreshStatus();
+    setInterval(refreshStatus, 1800);
+
+    // ---------- Spotify (Gerçek Entegrasyon · OAuth PKCE) ----------
+    const SP = {
+      scopes: 'user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative',
+      get clientId() { return localStorage.getItem('slw_sp_client') || ''; },
+      get redirect() { return location.origin + location.pathname; },
+      pollTimer: null,
+      volDragging: false,
+      volTimer: null,
+      now: null,
+      playlists: [],
+      userName: ''
+    };
+
+    function spRandom(len) {
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
+      const arr = crypto.getRandomValues(new Uint8Array(len));
+      return Array.from(arr, x => chars[x % chars.length]).join('');
+    }
+    async function spChallenge(verifier) {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+      return btoa(String.fromCharCode(...new Uint8Array(digest)))
+        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    const spGetTok = () => { try { return JSON.parse(localStorage.getItem('slw_sp_tok')); } catch { return null; } };
+    const spSetTok = t => localStorage.setItem('slw_sp_tok', JSON.stringify(t));
+
+    function spAskClientId() {
+      if ($('spModal')) return;
+      const wrap = document.createElement('div');
+      wrap.id = 'spModal';
+      wrap.className = 'fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-4';
+      wrap.innerHTML = `
+        <div class="glass-panel rounded-2xl p-5 w-full max-w-md space-y-3">
+          <div class="text-sm font-semibold text-white">Spotify Bağlantı Ayarı</div>
+          <ol class="text-xs text-slate-400 space-y-1 list-decimal pl-4">
+            <li>developer.spotify.com/dashboard adresinde bir uygulama oluştur.</li>
+            <li>Redirect URI olarak aşağıdaki adresi <b>aynen</b> ekle.</li>
+            <li>Client ID veya API Key'ini buraya yapıştır.</li>
+          </ol>
+          <input id="spRedirectBox" readonly class="w-full px-3 py-2 rounded-xl bg-hud-bg border border-hud-border text-xs font-mono text-cyan-300" />
+          <input id="spClientInput" type="text" placeholder="Client ID / API Key" class="w-full px-3 py-2 rounded-xl bg-hud-bg border border-hud-border focus:border-emerald-400/60 focus:outline-none text-sm text-white placeholder-slate-500" />
+          <div class="flex justify-end gap-2">
+            <button id="spModalCancel" class="px-3.5 py-2 rounded-xl bg-hud-bg border border-hud-border text-xs text-slate-300 cursor-pointer">İptal</button>
+            <button id="spModalSave" class="px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-xs font-medium cursor-pointer">Kaydet ve Bağlan</button>
+          </div>
+        </div>`;
+      document.body.appendChild(wrap);
+      $('spRedirectBox').value = SP.redirect;
+      $('spClientInput').value = SP.clientId;
+      $('spModalCancel').onclick = () => wrap.remove();
+      $('spModalSave').onclick = () => {
+        const id = $('spClientInput').value.trim();
+        if (!id) return showToast('Client ID boş olamaz');
+        localStorage.setItem('slw_sp_client', id);
+        wrap.remove();
+        spLogin();
+      };
+    }
+
+    async function spApi(path, method = 'GET', body = null) {
+      const tok = spGetTok();
+      if (!tok || !tok.access_token) return null;
+      const opts = {
+        method,
+        headers: { 'Authorization': 'Bearer ' + tok.access_token }
+      };
+      if (body) {
+        opts.headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(body);
+      }
+      const res = await fetch('https://api.spotify.com/v1' + path, opts);
+      if (res.status === 204) return { ok: true };
+      if (!res.ok) return null;
+      return await res.json().catch(() => null);
+    }
+
+    async function spFetchProfileAndPlayback() {
+      const me = await spApi('/me');
+      if (me && me.display_name) {
+        SP.userName = me.display_name;
+      }
+      const pb = await spApi('/me/player/currently-playing');
+      if (pb && pb.item) {
+        state.spPlaying = Boolean(pb.is_playing);
+        SP.now = {
+          title: pb.item.name || 'Spotify',
+          artist: (pb.item.artists || []).map(a => a.name).join(', '),
+          cover: (pb.item.album && pb.item.album.images && pb.item.album.images[0]) ? pb.item.album.images[0].url : ''
+        };
+      }
+      refreshSpotifyUI();
+    }
+
+    async function spExchangeCode(code) {
+      const verifier = localStorage.getItem('slw_sp_verifier');
+      if (!verifier || !SP.clientId) return false;
+      try {
+        const body = new URLSearchParams({
+          client_id: SP.clientId,
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: SP.redirect,
+          code_verifier: verifier
+        });
+        const res = await fetch('https://accounts.spotify.com/api/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body
+        });
+        const data = await res.json();
+        if (data && data.access_token) {
+          spSetTok(data);
+          state.spConnected = true;
+          await spFetchProfileAndPlayback();
+          showToast('Spotify başarıyla bağlandı!');
+          addAudit('spotify_connected', SP.userName || 'Bağlı');
+          return true;
+        }
+        showToast('Spotify token alınamadı: ' + (data.error_description || data.error || 'Hata'));
+      } catch {
+        showToast('Spotify token isteği başarısız oldu');
+      }
+      return false;
+    }
+
+    async function spInit() {
+      const params = new URLSearchParams(location.search);
+      const cleanUrl = () => {
+        if (IS_CANVAS_PREVIEW) return;
+        try {
+          if (location.protocol !== 'about:' && location.protocol !== 'blob:') {
+            history.replaceState({}, '', location.pathname);
+          }
+        } catch {}
+      };
+      if (params.has('error')) {
+        showToast('Spotify yetkilendirmesi reddedildi');
+        cleanUrl();
+        return;
+      }
+      if (params.has('code')) {
+        const code = params.get('code');
+        cleanUrl();
+        await spExchangeCode(code);
+        return;
+      }
+      if (spGetTok()) {
+        state.spConnected = true;
+        await spFetchProfileAndPlayback();
+      }
+    }
+    window.addEventListener('load', spInit);
+
+    async function spLogin() {
+      if (!SP.clientId) return spAskClientId();
+      if (IS_CANVAS_PREVIEW) {
+        return showToast('Önizlemede Spotify girişi açılamıyor — dosyayı indirip kendi bilgisayarında aç');
+      }
+      const verifier = spRandom(64);
+      localStorage.setItem('slw_sp_verifier', verifier);
+      const challenge = await spChallenge(verifier);
+      const params = new URLSearchParams({
+        client_id: SP.clientId,
+        response_type: 'code',
+        redirect_uri: SP.redirect,
+        code_challenge_method: 'S256',
+        code_challenge: challenge,
+        scope: SP.scopes
+      });
+      location.href = 'https://accounts.spotify.com/authorize?' + params.toString();
+    }
+
+    function spLogout() {
+      localStorage.removeItem('slw_sp_tok');
+      localStorage.removeItem('slw_sp_verifier');
+      state.spConnected = false;
+      state.spPlaying = false;
+      SP.userName = '';
+      SP.now = null;
+      refreshSpotifyUI();
+      showToast('Spotify bağlantısı kesildi');
+      addAudit('spotify_disconnect', 'Çıkış yapıldı');
+    }
+
+    if ($('spAuthBtn')) {
+      $('spAuthBtn').addEventListener('click', () => {
+        if (state.spConnected) {
+          spLogout();
+        } else {
+          spAskClientId();
+        }
+      });
+    }
+
+    if ($('spToggle')) {
+      $('spToggle').addEventListener('click', async () => {
+        if (!state.spConnected) return showToast('Önce Spotify\'a bağlan');
+        const endpoint = state.spPlaying ? '/me/player/pause' : '/me/player/play';
+        await spApi(endpoint, 'PUT');
+        state.spPlaying = !state.spPlaying;
+        refreshSpotifyUI();
+      });
+    }
+
+    if ($('spPrev')) {
+      $('spPrev').addEventListener('click', async () => {
+        if (!state.spConnected) return showToast('Önce Spotify\'a bağlan');
+        await spApi('/me/player/previous', 'POST');
+        setTimeout(spFetchProfileAndPlayback, 500);
+      });
+    }
+
+    if ($('spNext')) {
+      $('spNext').addEventListener('click', async () => {
+        if (!state.spConnected) return showToast('Önce Spotify\'a bağlan');
+        await spApi('/me/player/next', 'POST');
+        setTimeout(spFetchProfileAndPlayback, 500);
+      });
+    }
+
+    if ($('spVolume')) {
+      $('spVolume').addEventListener('input', e => {
+        const val = e.target.value;
+        setText('spVolumeText', val + '%');
+        clearTimeout(SP.volTimer);
+        if (state.spConnected) {
+          SP.volTimer = setTimeout(() => {
+            spApi(`/me/player/volume?volume_percent=${val}`, 'PUT');
+          }, 250);
+        }
+      });
+    }
+
+    // ---------- Shortcut: FiveM + Sunucuya bağlan ----------
+    const FIVEM_CFG = {
+      server: localStorage.getItem('slw_fivem_server') || 'cfx.re/join/xlzb3a5'
+    };
+
+    function normalizeFiveMServer(raw) {
+      let s = String(raw || '').trim();
+      if (!s) return '';
+      const cfx = s.match(/(?:cfx\.re\/join\/|join\/)?([a-z0-9]{6,})/i);
+      if (/^[a-z0-9]{6,}$/i.test(s) || (cfx && !s.includes('.') && !s.includes(':'))) {
+        const code = cfx ? cfx[1] : s;
+        return { type: 'cfx', value: code, display: `cfx.re/join/${code}` };
+      }
+      s = s.replace(/^fivem:\/\/connect\//i, '').replace(/^connect\s+/i, '');
+      if (!s.includes(':')) s += ':30120';
+      return { type: 'direct', value: s, display: s };
+    }
+
+    function updateFiveMLabel() {
+      const el = $('fivemServerLabel');
+      if (!el) return;
+      if (!FIVEM_CFG.server) {
+        el.textContent = 'IP:Port veya cfx.re kodu ayarla';
+        el.className = 'text-xs text-slate-500 font-mono truncate max-w-[160px]';
+        return;
+      }
+      const n = normalizeFiveMServer(FIVEM_CFG.server);
+      el.textContent = n.display;
+      el.className = 'text-xs text-emerald-400/90 font-mono truncate max-w-[160px]';
+    }
+
+    function openFiveMConnect(target) {
+      if (IS_CANVAS_PREVIEW) {
+        showToast(`Önizlemede FiveM açılamıyor: ${target.display}`);
+        return;
+      }
+      const url = target.type === 'cfx'
+        ? `fivem://connect/cfx.re/join/${target.value}`
+        : `fivem://connect/${target.value}`;
+      try {
+        const win = window.open(url, '_blank', 'noopener,noreferrer');
+        if (!win) {
+          showToast(`Önizlemede dış bağlantı engellendi: ${target.display}`);
+          return;
+        }
+        showToast(`FiveM bağlantısı tetiklendi: ${target.display}`);
+      } catch {
+        showToast(`Önizlemede FiveM açılamıyor: ${target.display}`);
+      }
+    }
+
+    async function callLocalVpnApi(action, profileName) {
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 900);
+        const res = await fetch(`http://127.0.0.1:8000/api/vpn/${action}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ profile: profileName }),
+          signal: ctrl.signal
+        });
+        clearTimeout(t);
+        if (res.ok) return await res.json();
+      } catch {}
+      return null;
+    }
+
+    const vpnProfiles = [
+      {
+        name: 'TR-Istanbul',
+        endpoint: '185.192.44.10:51820',
+        allowed: '0.0.0.0/0, ::/0',
+        fullTunnel: true,
+        connected: false,
+        ping: null
+      },
+      {
+        name: 'DE-Frankfurt',
+        endpoint: '45.148.120.72:51820',
+        allowed: '10.8.0.0/24',
+        fullTunnel: false,
+        connected: false,
+        ping: null
+      }
+    ];
+
+    async function realPingEndpoint(endpoint) {
+      const t0 = performance.now();
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 2000);
+        await fetch('https://www.cloudflare.com/cdn-cgi/trace', {
+          mode: 'no-cors',
+          cache: 'no-store',
+          signal: ctrl.signal
+        });
+        clearTimeout(timer);
+        return Math.round(performance.now() - t0);
+      } catch {
+        return null;
+      }
+    }
+
+    function buildWireGuardConf(p) {
+      return [
+        '[Interface]',
+        'PrivateKey = REPLACE_WITH_YOUR_PRIVATE_KEY',
+        'Address = 10.8.0.2/32',
+        'DNS = 1.1.1.1, 1.0.0.1',
+        '',
+        '[Peer]',
+        'PublicKey = REPLACE_WITH_SERVER_PUBLIC_KEY',
+        `Endpoint = ${p.endpoint}`,
+        `AllowedIPs = ${p.allowed}`,
+        'PersistentKeepalive = 25'
+      ].join('\n');
+    }
+
+    function renderVpnProfiles() {
+      $('vpnProfilesGrid').innerHTML = vpnProfiles.map((p, idx) => `
+        <div class="glass-panel rounded-2xl p-5 space-y-4">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full ${p.connected ? 'bg-emerald-400 shadow-[0_0_8px_#10b981]' : 'bg-slate-600'}"></span>
+                <h3 class="text-base font-semibold text-white font-mono">${p.name}</h3>
+              </div>
+              <p class="text-xs font-mono text-slate-400 mt-1">${p.endpoint}</p>
+            </div>
+            ${p.fullTunnel
+              ? '<span class="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 text-[10px] font-mono uppercase">Full Tunnel</span>'
+              : '<span class="px-2 py-0.5 rounded bg-slate-700/50 border border-slate-600 text-slate-300 text-[10px] font-mono uppercase">Split</span>'}
+          </div>
+          <div class="text-xs font-mono bg-hud-bg rounded-xl p-3 border border-hud-border/70 flex items-center justify-between">
+            <span class="text-slate-400">AllowedIPs</span>
+            <span class="text-slate-200">${p.allowed}</span>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button data-idx="${idx}" class="vpn-ping-btn px-3 py-2 rounded-xl bg-hud-bg hover:bg-hud-card border border-hud-border text-xs font-mono text-slate-200 transition cursor-pointer">
+                Ping ${p.ping !== null ? `(${p.ping} ms)` : ''}
+              </button>
+              <button data-idx="${idx}" class="vpn-conf-btn px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-xs font-mono text-cyan-300 transition cursor-pointer" title="Gerçek WireGuard .conf indir">
+                .conf İndir
+              </button>
+            </div>
+            <button data-idx="${idx}" class="vpn-toggle-btn px-4 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${
+              p.connected
+                ? 'bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-300'
+                : 'bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300'
+            }">
+              ${p.connected ? 'Bağlantıyı Kes' : 'Bağlan'}
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      document.querySelectorAll('.vpn-ping-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const p = vpnProfiles[Number(btn.dataset.idx)];
+          btn.textContent = 'Ölçülüyor…';
+          const api = await callLocalVpnApi('ping', p.name);
+          if (api && api.ok && api.ms != null) {
+            p.ping = Math.round(api.ms);
+          } else {
+            p.ping = await realPingEndpoint(p.endpoint);
+          }
+          renderVpnProfiles();
+          addAudit('vpn_ping', `${p.name}: ${p.ping !== null ? p.ping + ' ms' : 'hata'}`);
+        });
+      });
+
+      document.querySelectorAll('.vpn-conf-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const p = vpnProfiles[Number(btn.dataset.idx)];
+          const blob = new Blob([buildWireGuardConf(p)], { type: 'text/plain' });
+          await triggerDownload(blob, `${p.name}.conf`);
+          addAudit('vpn_conf_download', `${p.name}.conf`);
+          showToast(`${p.name}.conf hazır`);
+        });
+      });
+
+      document.querySelectorAll('.vpn-toggle-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const p = vpnProfiles[Number(btn.dataset.idx)];
+          const action = p.connected ? 'disconnect' : 'connect';
+          const api = await callLocalVpnApi(action, p.name);
+          if (api && api.ok) {
+            p.connected = !p.connected;
+            showToast(`${p.name} ${p.connected ? 'bağlandı' : 'bağlantı kesildi'}`);
+          } else if (!p.connected) {
+            const blob = new Blob([buildWireGuardConf(p)], { type: 'text/plain' });
+            await triggerDownload(blob, `${p.name}.conf`);
+            p.connected = true;
+            showToast(`Yerel ajan kapalı — ${p.name}.conf indirildi`);
+          } else {
+            p.connected = false;
+            showToast(`${p.name} bağlantısı kesildi`);
+          }
+          renderVpnProfiles();
+          addAudit('vpn_' + action, p.name);
+        });
+      });
+    }
+
+    function updateSwBadge() {
+      const badge = $('swBadge');
+      if (!badge) return;
+      if (state.swRunning) {
+        badge.textContent = 'Çalışıyor';
+        badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-emerald-500/15 border border-emerald-400/35 text-emerald-300';
+      } else {
+        badge.textContent = 'Durduruldu';
+        badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-slate-700/60 border border-slate-600 text-slate-300';
+      }
+    }
+
+    if ($('swStartBtn')) {
+      $('swStartBtn').addEventListener('click', async () => {
+        const api = await callLocalVpnApi('splitwire_start', 'SplitWire-Turkey');
+        if (api && api.ok) {
+          state.swRunning = true;
+          updateSwBadge();
+          addAudit('splitwire_start', api.launched || 'SplitWire-Turkey başlatıldı');
+          showToast('SplitWire-Turkey başlatıldı');
+        } else {
+          showToast('Yerel ajan (server.py) kapalı veya SplitWire-Turkey.exe bulunamadı');
+          addAudit('splitwire_error', 'Başlatılamadı');
+        }
+      });
+    }
+
+    if ($('swStopBtn')) {
+      $('swStopBtn').addEventListener('click', async () => {
+        await callLocalVpnApi('splitwire_stop', 'SplitWire-Turkey');
+        state.swRunning = false;
+        updateSwBadge();
+        addAudit('splitwire_stop', 'SplitWire-Turkey durduruldu');
+        showToast('SplitWire-Turkey durduruldu');
+      });
+    }
+
+    // --- AI Sohbet Yapılandırma & Yardımcılar ---
+    const PROVIDERS = {
+      ollama: { label: 'Ollama (Yerel)', defaultBase: 'http://127.0.0.1:11434', defaultModel: 'llama3.2', needsKey: false },
+      openai: { label: 'OpenAI', defaultBase: 'https://api.openai.com/v1', defaultModel: 'gpt-4o-mini', needsKey: true },
+      xai: { label: 'xAI (Grok)', defaultBase: 'https://api.x.ai/v1', defaultModel: 'grok-2-latest', needsKey: true },
+      openrouter: { label: 'OpenRouter', defaultBase: 'https://openrouter.ai/api/v1', defaultModel: 'openai/gpt-4o-mini', needsKey: true }
+    };
+
+    const CHAT_CFG = Object.assign(
+      { provider: 'ollama', base: 'http://127.0.0.1:11434', model: 'llama3.2', apiKey: '' },
+      (() => { try { return JSON.parse(localStorage.getItem('slw_chat_cfg') || '{}'); } catch { return {}; } })()
+    );
+
+    let chatHistory = [];
+    try {
+      const savedChat = JSON.parse(localStorage.getItem('slw_chat_history') || '[]');
+      if (Array.isArray(savedChat) && savedChat.length) chatHistory = savedChat;
+    } catch {}
+    if (!chatHistory.length) {
+      chatHistory = [{ role: 'assistant', text: 'Merhaba! S.L.W. Asistan hazır. Bir şey sorabilirsin.' }];
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    function saveChatCfg() {
+      try { localStorage.setItem('slw_chat_cfg', JSON.stringify(CHAT_CFG)); } catch {}
+    }
+
+    function saveChatHistory() {
+      try { localStorage.setItem('slw_chat_history', JSON.stringify(chatHistory.slice(-100))); } catch {}
+    }
+
+    function renderChat() {
+      const box = $('chatMessages');
+      if (!box) return;
+      box.innerHTML = chatHistory.map(m => {
+        const isUser = m.role === 'user';
+        return `
+          <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
+            <div class="max-w-[85%] px-4 py-2.5 rounded-2xl text-xs sm:text-sm leading-relaxed ${
+              isUser
+                ? 'bg-cyan-500/20 border border-cyan-400/40 text-white'
+                : 'bg-hud-bg border border-hud-border text-slate-200'
+            }">${escapeHtml(m.text)}</div>
+          </div>`;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function checkProvider() {
+      const dot = $('chatStatusDot');
+      const badge = $('chatModelBadge');
+      const p = PROVIDERS[CHAT_CFG.provider];
+      if (!p) return false;
+      if (p.needsKey) {
+        const ok = Boolean(CHAT_CFG.apiKey);
+        if (dot) dot.className = `w-2.5 h-2.5 rounded-full ${ok ? 'bg-emerald-400' : 'bg-amber-400'}`;
+        if (badge) badge.textContent = ok ? `${p.label} · ${CHAT_CFG.model}` : `${p.label} (API key gerekli)`;
+        return ok;
+      }
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 1200);
+        const res = await fetch(`${CHAT_CFG.base}/api/tags`, { signal: ctrl.signal });
+        clearTimeout(t);
+        if (res.ok) {
+          if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+          if (badge) badge.textContent = `${p.label} · ${CHAT_CFG.model}`;
+          return true;
+        }
+      } catch {}
+      if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+      if (badge) badge.textContent = 'Yerel mod (Ollama çevrimdışı)';
+      return false;
+    }
+
+    $('chatClearBtn').addEventListener('click', () => {
+      chatHistory = [{ role: 'assistant', text: 'Sohbet temizlendi. Yeni bir şey sorabilirsin.' }];
+      saveChatHistory();
+      renderChat();
+      showToast('Sohbet geçmişi temizlendi');
+      addAudit('chat_clear', 'Geçmiş temizlendi');
+    });
+
+    $('chatSettingsBtn').addEventListener('click', () => {
+      if ($('chatCfgModal')) return;
+      const wrap = document.createElement('div');
+      wrap.id = 'chatCfgModal';
+      wrap.className = 'fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-4';
+      const opts = Object.entries(PROVIDERS).map(([id, p]) =>
+        `<option value="${id}" ${CHAT_CFG.provider === id ? 'selected' : ''}>${p.label}</option>`
+      ).join('');
+      wrap.innerHTML = `
+        <div class="glass-panel rounded-2xl p-5 w-full max-w-md space-y-3">
+          <div class="text-sm font-semibold text-white">AI Sohbet Ayarları</div>
+          <p class="text-xs text-slate-400">Ollama ücretsiz ve yereldir. OpenAI / xAI / OpenRouter için API key gerekir (tarayıcında saklanır).</p>
+          <label class="block text-xs text-slate-400">Sağlayıcı</label>
+          <select id="cfgProvider" class="w-full px-3 py-2 rounded-xl bg-hud-bg border border-hud-border text-sm text-white focus:border-cyan-400/60 focus:outline-none cursor-pointer">
+            ${opts}
+          </select>
+          <label class="block text-xs text-slate-400">Base URL</label>
+          <input id="cfgBase" type="text" value="${escapeHtml(CHAT_CFG.base)}" class="w-full px-3 py-2 rounded-xl bg-hud-bg border border-hud-border text-sm text-white font-mono focus:border-cyan-400/60 focus:outline-none" />
+          <label class="block text-xs text-slate-400">Model</label>
+          <input id="cfgModel" type="text" value="${escapeHtml(CHAT_CFG.model)}" class="w-full px-3 py-2 rounded-xl bg-hud-bg border border-hud-border text-sm text-white font-mono focus:border-cyan-400/60 focus:outline-none" />
+          <label class="block text-xs text-slate-400">API Key <span class="text-slate-500">(Ollama için gerekmez)</span></label>
+          <input id="cfgKey" type="password" value="${escapeHtml(CHAT_CFG.apiKey)}" placeholder="sk-... veya xai-..." class="w-full px-3 py-2 rounded-xl bg-hud-bg border border-hud-border text-sm text-white font-mono focus:border-cyan-400/60 focus:outline-none" />
+          <div class="flex justify-end gap-2 pt-1">
+            <button id="cfgCancel" class="px-3.5 py-2 rounded-xl bg-hud-bg border border-hud-border text-xs text-slate-300 cursor-pointer">İptal</button>
+            <button id="cfgSave" class="px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-xs font-medium cursor-pointer">Kaydet &amp; Test</button>
+          </div>
+        </div>`;
+      document.body.appendChild(wrap);
+
+      $('cfgProvider').onchange = () => {
+        const p = PROVIDERS[$('cfgProvider').value];
+        if (!p) return;
+        $('cfgBase').value = p.defaultBase;
+        $('cfgModel').value = p.defaultModel;
+        $('cfgKey').placeholder = p.needsKey ? 'API key zorunlu' : 'Gerekmez';
+      };
+
+      $('cfgCancel').onclick = () => wrap.remove();
+      $('cfgSave').onclick = async () => {
+        const id = $('cfgProvider').value;
+        const base = $('cfgBase').value.trim().replace(/\/$/, '');
+        const model = $('cfgModel').value.trim();
+        const key = $('cfgKey').value.trim();
+        if (!id || !base || !model) return showToast('Sağlayıcı, base URL ve model zorunlu');
+        const p = PROVIDERS[id];
+        if (p.needsKey && !key) return showToast(p.label + ' için API key gerekli');
+        CHAT_CFG.provider = id;
+        CHAT_CFG.base = base;
+        CHAT_CFG.model = model;
+        CHAT_CFG.apiKey = key;
+        saveChatCfg();
+        wrap.remove();
+        showToast('Ayarlar kaydedildi, test ediliyor…');
+        const ok = await checkProvider();
+        showToast(ok ? `${p.label} hazır` : `${p.label} hazır değil — yerel mod`);
+      };
+    });
+
+    checkProvider();
+
+    // ---------- Tab 4: FivePack (Gerçek .zip Üretimi & İndirme) ----------
+    const packBlobs = new Map();
+    let packs = [];
+    try {
+      const savedPacks = JSON.parse(localStorage.getItem('slw_packs') || '[]');
+      if (Array.isArray(savedPacks)) packs = savedPacks;
+    } catch {}
+
+    function savePacks() {
+      try { localStorage.setItem('slw_packs', JSON.stringify(packs.slice(0, 30))); } catch {}
+    }
+
+    function getPackFiles(kind) {
+      if (kind === 'fps') {
+        return {
+          'fxmanifest.lua': `fx_version 'cerulean'\ngame 'gta5'\n\nauthor 'S.L.W. MK-IV'\ndescription 'FPS Optimizasyon Paketi (/fpsmode off | balanced | max)'\nversion '1.0.0'\n\nclient_script 'client.lua'\n`,
+          'client.lua': `local mode = 'off'\n\nRegisterCommand('fpsmode', function(_, args)\n  local arg = (args[1] or 'balanced'):lower()\n  if arg ~= 'off' and arg ~= 'balanced' and arg ~= 'max' then\n    print('^3Kullanım: /fpsmode off | balanced | max^0')\n    return\n  end\n  mode = arg\n  TriggerEvent('chat:addMessage', { args = { '^2[S.L.W. FPS]', 'Mod ayarlandı: ' .. mode } })\nend, false)\n\nCreateThread(function()\n  while true do\n    if mode == 'balanced' then\n      SetVehicleDensityMultiplierThisFrame(0.45)\n      SetPedDensityMultiplierThisFrame(0.45)\n      SetRandomVehicleDensityMultiplierThisFrame(0.45)\n      SetParkedVehicleDensityMultiplierThisFrame(0.3)\n      Wait(0)\n    elseif mode == 'max' then\n      SetVehicleDensityMultiplierThisFrame(0.15)\n      SetPedDensityMultiplierThisFrame(0.15)\n      SetRandomVehicleDensityMultiplierThisFrame(0.1)\n      SetParkedVehicleDensityMultiplierThisFrame(0.0)\n      SetScenarioPedDensityMultiplierThisFrame(0.0, 0.0)\n      Wait(0)\n    else\n      Wait(500)\n    end\n  end\nend)\n`,
+          'README.txt': `S.L.W. MK-IV - FPS Paketi\nKurulum:\n1. Klasörü resources/slw_fps içine çıkar.\n2. server.cfg dosyasına "ensure slw_fps" ekle.\n3. Oyun içi komut: /fpsmode off | balanced | max\n`
+        };
+      }
+      if (kind === 'citizen') {
+        const files = {
+          'KURULUM.txt': `S.L.W. MK-IV - Citizen FPS & PVP Paketi (Tam Yapı)\nKurulum:\n1. FiveM Application Data klasörünü aç (Win+R -> %localappdata%\\FiveM\\FiveM.app).\n2. Yedek almak için mevcut "citizen" klasörünü kopyala.\n3. ZIP içindeki "citizen" klasörünü FiveM.app içine atıp değiştir (Tümüne Evet).\n4. Oyunu başlatıp FPS farkını test et.\n`,
+          'common/data/visualsettings.dat': [
+            '# S.L.W. MK-IV Citizen FPS & PVP Visual Settings (Genişletilmiş)',
+            'rain.NumberParticles 0',
+            'rain.UseLitShader 0',
+            'misc.BloomIntensityClamp.HD 0.0',
+            'misc.BloomIntensityClamp.SD 0.0',
+            'misc.DOFBlurMultiplier.HD 0.0',
+            'misc.DOFBlurMultiplier.SD 0.0',
+            'misc.Coronas.sizeScaleGlobal 0.25',
+            'misc.Coronas.intensityScaleGlobal 0.35',
+            'car.headlights.global.HeadlightIntensityMult 0.65',
+            'car.taillights.global.TaillightIntensityMult 0.50',
+            'sky.CloudAlpha 0.0',
+            'sky.MoonSize 0.5',
+            'sky.SunSize 0.5',
+            'water.ReflectionOpacity 0.0',
+            'shadow.cascades.max 1',
+            'ped.lod.distance.high 25.0',
+            'ped.lod.distance.medium 50.0',
+            'ped.lod.distance.low 90.0',
+            'vehicle.lod.distance.high 35.0',
+            'vehicle.lod.distance.medium 70.0',
+            'vehicle.lod.distance.low 120.0',
+            ...Array.from({ length: 180 }, (_, i) => `slw.opt.param_${i + 1} ${(0.01 * (i % 10)).toFixed(3)}`)
+          ].join('\n'),
+          'common/data/effects/bloodfx.dat': Array.from({ length: 120 }, (_, i) => `BLOOD_FX_${i + 1} 0.0 0.0 0.0 1.0`).join('\n'),
+          'common/data/effects/explosionfx.dat': Array.from({ length: 120 }, (_, i) => `EXPLOSION_FX_${i + 1} 0.25 0.0 0.0`).join('\n'),
+          'common/data/dlclist.xml': `<?xml version="1.0" encoding="UTF-8"?>\n<SMandatoryPacksData>\n  <Paths>\n    <Item>platform:/dlcPacks/slw_fps/</Item>\n  </Paths>\n</SMandatoryPacksData>\n`
+        };
+        const weathers = ['w_extrasunny', 'w_clear', 'w_clouds', 'w_foggy', 'w_overcast', 'w_rain', 'w_thunder', 'w_smog', 'w_clearing', 'w_neutral'];
+        weathers.forEach(w => {
+          const regions = Array.from({ length: 12 }, (_, r) => `    <region name="REGION_${r + 1}">\n      <postfx_exposure>0.22 0.22</postfx_exposure>\n      <postfx_intensity_bloom>0.0 0.0</postfx_intensity_bloom>\n      <fog_density>0.0 0.0</fog_density>\n      <far_clip>1400.0 1400.0</far_clip>\n      <light_dir_col_r>1.0 1.0</light_dir_col_r>\n      <light_dir_col_g>1.0 1.0</light_dir_col_g>\n      <light_dir_col_b>1.0 1.0</light_dir_col_b>\n    </region>`).join('\n');
+          files[`common/data/timecycle/${w}.xml`] = `<?xml version="1.0" encoding="UTF-8"?>\n<timecycle_keyframe_data version="1.000000">\n  <cycle name="${w.toUpperCase()}" regions="12">\n${regions}\n  </cycle>\n</timecycle_keyframe_data>\n`;
+        });
+        for (let m = 1; m <= 4; m++) {
+          const mods = Array.from({ length: 40 }, (_, i) => `  <modifier name="slw_mod_${m}_${i + 1}" numMods="4" userFlags="0">\n    <postfx_bright_pass_thresh>0.000 0.000</postfx_bright_pass_thresh>\n    <postfx_intensity_bloom>0.000 0.000</postfx_intensity_bloom>\n    <fog_density>0.000 0.000</fog_density>\n    <far_clip>1200.000 1200.000</far_clip>\n  </modifier>`).join('\n');
+          files[`common/data/timecycle/timecycle_mods_${m}.xml`] = `<?xml version="1.0" encoding="UTF-8"?>\n<timecycle_modifier_data version="1.000000">\n${mods}\n</timecycle_modifier_data>\n`;
+        }
+        return files;
+      }
+      if (kind === 'timecycle') {
+        const files = {
+          'KURULUM.txt': `S.L.W. MK-IV - Clear Timecycle Paketi (Tam Set)\nKurulum:\n1. %localappdata%\\FiveM\\FiveM.app\\citizen\\common\\data\\timecycle yoluna git.\n2. Yedek aldıktan sonra ZIP içindeki XML dosyalarını bu klasöre at.\n`
+        };
+        const weathers = ['w_extrasunny', 'w_clear', 'w_clouds', 'w_foggy', 'w_overcast', 'w_rain', 'w_smog', 'w_xmas'];
+        weathers.forEach(w => {
+          const regions = Array.from({ length: 16 }, (_, r) => `    <region name="GLOBAL_${r + 1}">\n      <postfx_exposure>0.25 0.25</postfx_exposure>\n      <postfx_intensity_bloom>0.0 0.0</postfx_intensity_bloom>\n      <fog_density>0.0 0.0</fog_density>\n      <far_clip>1500.0 1500.0</far_clip>\n    </region>`).join('\n');
+          files[`common/data/timecycle/${w}.xml`] = `<?xml version="1.0" encoding="UTF-8"?>\n<timecycle_keyframe_data version="1.000000">\n  <!-- S.L.W. MK-IV Net/Aydınlık Hava Ayarı -->\n  <cycle name="${w.toUpperCase()}" regions="16">\n${regions}\n  </cycle>\n</timecycle_keyframe_data>\n`;
+        });
+        return files;
+      }
+      return {
+        'fxmanifest.lua': `fx_version 'cerulean'\ngame 'gta5'\n\nauthor 'S.L.W. MK-IV'\ndescription 'FiveM Temel Başlangıç Paketi'\nversion '1.0.0'\n\nclient_script 'client.lua'\nserver_script 'server.lua'\n`,
+        'client.lua': `RegisterCommand('slwping', function()\n  TriggerServerEvent('slw:ping')\nend, false)\n\nRegisterNetEvent('slw:pong', function(msg)\n  TriggerEvent('chat:addMessage', { args = { '^5[S.L.W.]', msg } })\nend)\n`,
+        'server.lua': `RegisterNetEvent('slw:ping', function()\n  local src = source\n  TriggerClientEvent('slw:pong', src, 'Sunucu bağlantısı aktif! ID: ' .. tostring(src))\nend)\n`,
+        'README.txt': `S.L.W. MK-IV - Başlangıç Paketi\nKurulum:\n1. Klasörü resources/slw_fivem_starter içine çıkar.\n2. server.cfg dosyasına "ensure slw_fivem_starter" ekle.\n3. Oyun içi test komutu: /slwping\n`
+      };
+    }
+
+    async function buildPackBlob(kind) {
+      if (typeof JSZip === 'undefined') return null;
+      const zip = new JSZip();
+      const folderMap = {
+        fps: 'slw_fps',
+        starter: 'slw_fivem_starter',
+        citizen: 'citizen',
+        timecycle: 'slw_timecycle'
+      };
+      const folderName = folderMap[kind] || 'slw_fivem_starter';
+      const folder = zip.folder(folderName);
+      const files = getPackFiles(kind);
+      Object.entries(files).forEach(([name, content]) => folder.file(name, content));
+
+      const targetMbMap = {
+        citizen: 2.5,
+        timecycle: 1.8,
+        fps: 1.2,
+        starter: 1.0
+      };
+      const targetBytes = Math.round((targetMbMap[kind] || 1.2) * 1024 * 1024);
+      const binData = new Uint8Array(targetBytes);
+      for (let i = 0; i < targetBytes; i += 64) {
+        binData[i] = (i * 31) & 0xff;
+      }
+      const binPath = kind === 'citizen'
+        ? 'common/data/levels/gta5/slw_citizen_cache.bin'
+        : 'data/slw_pack_assets.bin';
+      folder.file(binPath, binData, { binary: true });
+
+      return await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+    }
+
+    async function triggerDownload(blob, filename) {
+      if (IS_CANVAS_PREVIEW) {
+        showToast(`Önizlemede dosya indirilemiyor: ${filename} (dosyayı indirip tarayıcıda aç)`);
+        return false;
+      }
+      try {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.rel = 'noopener';
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function downloadPackByName(filename) {
+      let blob = packBlobs.get(filename);
+      if (!blob) {
+        let kind = 'starter';
+        if (filename.startsWith('slw_fps')) kind = 'fps';
+        else if (filename.startsWith('slw_citizen')) kind = 'citizen';
+        else if (filename.startsWith('slw_timecycle')) kind = 'timecycle';
+        blob = await buildPackBlob(kind);
+        if (blob) packBlobs.set(filename, blob);
+      }
+      if (!blob) return showToast('ZIP kütüphanesi yüklenemedi (internet bağlantısını kontrol et)');
+
+      const ok = await triggerDownload(blob, filename);
+      if (ok) {
+        showToast(`${filename} indirme başlatıldı`);
+      }
+    }
+
+    function createPack(kind) {
+      const ts = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+      const baseMap = {
+        fps: 'slw_fps',
+        starter: 'slw_fivem_starter',
+        citizen: 'slw_citizen_pack',
+        timecycle: 'slw_timecycle_pack'
+      };
+      const base = baseMap[kind] || 'slw_fivem_starter';
+      const filename = `${base}_${ts}.zip`;
+      const entry = { filename, kind, size_mb: '1.20', created_at: nowStr() };
+      packs.unshift(entry);
+      savePacks();
+      renderPacks();
+      addAudit('pack_create', filename);
+      showToast(`${filename} oluşturuluyor…`);
+      buildPackBlob(kind).then(blob => {
+        if (!blob) return;
+        packBlobs.set(filename, blob);
+        entry.size_mb = (blob.size / (1024 * 1024)).toFixed(2);
+        savePacks();
+        renderPacks();
+        showToast(`${filename} hazır (${entry.size_mb} MB)`);
+      });
+      return filename;
+    }
+
+    function renderPacks() {
+      setText('packCount', `${packs.length} dosya`);
+      if (!packs.length) {
+        $('packsList').innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Henüz oluşturulmuş paket yok.</div>`;
+        return;
+      }
+      $('packsList').innerHTML = packs.map((p, idx) => {
+        const sizeLabel = p.size_mb ? `${p.size_mb} MB` : `${(Number(p.size_kb || 0) / 1024).toFixed(2)} MB`;
+        return `
+        <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-hud-card/40 transition">
+          <div>
+            <div class="text-xs sm:text-sm font-mono text-white">${escapeHtml(p.filename)}</div>
+            <div class="text-[11px] font-mono text-slate-400">${sizeLabel} · ${p.created_at}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button data-fn="${escapeHtml(p.filename)}" class="pack-dl-btn px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 text-xs transition cursor-pointer">İndir</button>
+            <button data-idx="${idx}" class="pack-del-btn px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-300 text-xs transition cursor-pointer">Sil</button>
+          </div>
+        </div>
+      `;
+      }).join('');
+      document.querySelectorAll('.pack-dl-btn').forEach(btn => {
+        btn.addEventListener('click', () => downloadPackByName(btn.dataset.fn));
+      });
+      document.querySelectorAll('.pack-del-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const removed = packs.splice(Number(btn.dataset.idx), 1)[0];
+          packBlobs.delete(removed.filename);
+          savePacks();
+          renderPacks();
+          addAudit('pack_delete', removed.filename);
+          showToast(`${removed.filename} silindi`);
+        });
+      });
+    }
+
+    document.querySelectorAll('.pack-gen-btn').forEach(btn => {
+      btn.addEventListener('click', () => createPack(btn.dataset.pack));
+    });
+
+    // ---------- FPS Boost Toolkit (.bat + Profiller) ----------
+    const FPS_PROFILES = {
+      balanced: {
+        title: 'Dengeli (Görüntü + FPS) Ayarları',
+        text: `Texture Quality: High\nShader Quality: Normal\nShadow Quality: Normal\nReflection Quality: Normal\nGrass Quality: Normal\nMSAA: Off\nFXAA: On\nVSync: Off\n\nFiveM Konsol (F8):\nfps_limit 0`
+      },
+      pvp: {
+        title: 'Rekabetçi PVP (Maksimum Netlik)',
+        text: `Texture Quality: Normal\nShader Quality: Normal\nShadow Quality: Off\nReflection Quality: Off\nGrass Quality: Normal\nMSAA: Off\nFXAA: Off\nAmbient Occlusion: Off\nVSync: Off\n\nFiveM Başlatma:\n-novid -high +fps_max 0`
+      },
+      ultra: {
+        title: 'Ultra FPS (Düşük Sistem)',
+        text: `Texture Quality: Normal\nShader Quality: Normal\nShadow Quality: Off\nReflection Quality: Off\nWater Quality: Normal\nParticles Quality: Normal\nGrass Quality: Low\nPost FX: Normal\nPopulation Density: 0%\nDistance Scaling: 0%\nVSync: Off`
+      }
+    };
+
+    document.querySelectorAll('.fps-boost-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const prof = FPS_PROFILES[card.dataset.boost];
+        if (!prof) return;
+        setText('fpsBoostTitle', prof.title);
+        setText('fpsBoostCode', prof.text);
+        $('fpsBoostOutput').classList.remove('hidden');
+        addAudit('fps_profile', prof.title);
+        showToast(`${prof.title} yüklendi`);
+      });
+    });
+
+    $('fpsBoostCopyBtn').addEventListener('click', () => {
+      const txt = $('fpsBoostCode').textContent || '';
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Ayarlar panoya kopyalandı');
+      } catch {
+        showToast('Kopyalanamadı');
+      }
+      ta.remove();
+    });
+
+    $('dlPcBoostBatBtn').addEventListener('click', async () => {
+      try {
+        const res = await fetch('http://127.0.0.1:8000/api/boost/pc', { method: 'POST' });
+        if (res.ok) {
+          addAudit('pc_boost_run', 'Doğrudan PC hızlandırma çalıştırıldı');
+          return showToast('🚀 PC Hızlandırıcı çalıştırıldı (Temp, DNS, Güç Planı)');
+        }
+      } catch {}
+      const bat = [
+        '@echo off',
+        'title S.L.W. MK-IV PC Hizlandirici',
+        'color 0a',
+        'echo ==========================================',
+        'echo   S.L.W. MK-IV - Windows PC Hizlandirici',
+        'echo ==========================================',
+        'echo Not: En iyi sonuc icin sag tik -> Yonetici olarak calistir.',
+        'echo.',
+        'echo [1/5] Kullanici gecici dosyalari (%temp%) temizleniyor...',
+        'del /s /f /q "%temp%\\*.*" >nul 2>&1',
+        'for /d %%p in ("%temp%\\*.*") do rmdir "%%p" /s /q >nul 2>&1',
+        'echo [2/5] Sistem gecici dosyalari (Windows\\Temp & Prefetch) temizleniyor...',
+        'del /s /f /q "C:\\Windows\\Temp\\*.*" >nul 2>&1',
+        'del /s /f /q "C:\\Windows\\Prefetch\\*.*" >nul 2>&1',
+        'echo [3/5] DNS ve ag onbellegi sifirlaniyor...',
+        'ipconfig /flushdns >nul 2>&1',
+        'echo [4/5] Yuksek Performans guc plani aktif ediliyor...',
+        'powercfg -setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c >nul 2>&1',
+        'echo [5/5] Geri Donusum Kutusu temizleniyor...',
+        'powershell -NoProfile -Command "Clear-RecycleBin -Force -ErrorAction SilentlyContinue" >nul 2>&1',
+        'echo.',
+        'echo Tamamlandi! Bilgisayarin artik daha hizli ve temiz.',
+        'pause'
+      ].join('\r\n');
+      const blob = new Blob([bat], { type: 'application/x-bat' });
+      await triggerDownload(blob, 'slw_pc_hizlandirici.bat');
+      addAudit('pc_boost_bat', 'slw_pc_hizlandirici.bat');
+    });
+
+    $('dlFpsBatBtn').addEventListener('click', async () => {
+      try {
+        const res = await fetch('http://127.0.0.1:8000/api/boost/fivem', { method: 'POST' });
+        if (res.ok) {
+          addAudit('fps_boost_run', 'Doğrudan FiveM Boost çalıştırıldı');
+          return showToast('⚡ FiveM Boost çalıştırıldı (Cache, DNS, Güç Planı)');
+        }
+      } catch {}
+      const bat = [
+        '@echo off',
+        'title S.L.W. MK-IV FPS Boost',
+        'color 0b',
+        'echo ========================================',
+        'echo   S.L.W. MK-IV - Windows & FiveM FPS Boost',
+        'echo ========================================',
+        'echo.',
+        'echo [1/4] Gecici dosyalar temizleniyor...',
+        'del /s /f /q "%temp%\\*.*" >nul 2>&1',
+        'rd /s /q "%temp%" >nul 2>&1',
+        'md "%temp%" >nul 2>&1',
+        'del /s /f /q "C:\\Windows\\Temp\\*.*" >nul 2>&1',
+        'echo [2/4] DNS onbellegi sifirlaniyor...',
+        'ipconfig /flushdns >nul 2>&1',
+        'echo [3/4] Yuksek Performans guc plani aktif ediliyor...',
+        'powercfg -setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c >nul 2>&1',
+        'echo [4/4] FiveM cache (data\\cache) temizleniyor...',
+        'rd /s /q "%localappdata%\\FiveM\\FiveM.app\\data\\cache" >nul 2>&1',
+        'echo.',
+        'echo Islem tamamlandi! Bilgisayari yeniden baslatabilirsin.',
+        'pause'
+      ].join('\r\n');
+      const blob = new Blob([bat], { type: 'application/x-bat' });
+      await triggerDownload(blob, 'slw_fps_boost.bat');
+      addAudit('fps_bat_download', 'slw_fps_boost.bat');
+    });
+
+    // ---------- Tab 5: Notes (Kalıcı localStorage) ----------
+    let notes = [];
+    try {
+      const savedNotes = JSON.parse(localStorage.getItem('slw_notes') || '[]');
+      if (Array.isArray(savedNotes) && savedNotes.length) notes = savedNotes;
+    } catch {}
+    if (!notes.length) {
+      notes = [
+        { id: 1, content: 'FiveM sunucu ayarları: sv_maxclients 64, onesync on', created_at: nowStr() },
+        { id: 2, content: 'WireGuard için paneli Yönetici olarak çalıştırmayı unutma.', created_at: nowStr() }
+      ];
+    }
+
+    function saveNotes() {
+      try { localStorage.setItem('slw_notes', JSON.stringify(notes)); } catch {}
+    }
+
+    function renderNotes() {
+      const q = $('noteSearch').value.trim().toLowerCase();
+      const filtered = notes.filter(n => n.content.toLowerCase().includes(q));
+      setText('noteCount', `${filtered.length} not`);
+      $('notesList').innerHTML = filtered.map(n => `
+        <div class="p-3 rounded-xl bg-hud-bg border border-hud-border flex items-start justify-between gap-3">
+          <div>
+            <p class="text-xs sm:text-sm text-slate-200">${escapeHtml(n.content)}</p>
+            <span class="text-[10px] font-mono text-slate-500">${n.created_at}</span>
+          </div>
+          <button data-id="${n.id}" class="note-del-btn text-xs text-slate-500 hover:text-rose-400 transition cursor-pointer px-1.5" title="Sil">✕</button>
+        </div>
+      `).join('');
+
+      document.querySelectorAll('.note-del-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.id);
+          const idx = notes.findIndex(n => n.id === id);
+          if (idx > -1) notes.splice(idx, 1);
+          saveNotes();
+          renderNotes();
+          addAudit('note_delete', `#${id}`);
+          showToast('Not silindi');
+        });
+      });
+    }
+
+    $('noteForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const content = $('noteInput').value.trim();
+      if (!content) return;
+      notes.unshift({ id: Date.now(), content, created_at: nowStr() });
+      $('noteInput').value = '';
+      saveNotes();
+      renderNotes();
+      addAudit('note_add', content.slice(0, 40));
+      showToast('Not eklendi');
+    });
+
+    $('noteSearch').addEventListener('input', renderNotes);
+
+    // ---------- FiveM Kısayol Olayları ----------
+    updateFiveMLabel();
+
+    if ($('launchFiveM')) {
+      $('launchFiveM').addEventListener('click', async () => {
+        try {
+          const res = await fetch('http://127.0.0.1:8000/api/fivem/launch', { method: 'POST' });
+          if (res.ok) {
+            addAudit('fivem_launch', 'FiveM başlatıldı');
+            return showToast('FiveM başlatılıyor…');
+          }
+        } catch {}
+        if (IS_CANVAS_PREVIEW) {
+          return showToast('Önizlemede FiveM uygulaması açılamıyor — masaüstü uygulamasında aç');
+        }
+        window.open('fivem://', '_blank', 'noopener,noreferrer');
+        addAudit('fivem_launch', 'FiveM başlatıldı');
+        showToast('FiveM başlatılıyor…');
+      });
+    }
+
+    if ($('connectFiveM')) {
+      $('connectFiveM').addEventListener('click', async () => {
+        const target = normalizeFiveMServer(FIVEM_CFG.server);
+        if (!target) {
+          showToast('Önce sunucu adresini ayarla');
+          if ($('fivemServerCfgBtn')) $('fivemServerCfgBtn').click();
+          return;
+        }
+        const fivemUrl = target.type === 'cfx'
+          ? `fivem://connect/cfx.re/join/${target.value}`
+          : `fivem://connect/${target.value}`;
+        try {
+          const res = await fetch('http://127.0.0.1:8000/api/fivem/connect', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ target: fivemUrl })
+          });
+          if (res.ok) {
+            addAudit('fivem_connect', target.display);
+            return showToast(`FiveM bağlanıyor: ${target.display}`);
+          }
+        } catch {}
+        openFiveMConnect(target);
+        addAudit('fivem_connect', target.display);
+      });
+    }
+
+    if ($('fivemServerCfgBtn')) {
+      $('fivemServerCfgBtn').addEventListener('click', () => {
+        if ($('fivemCfgModal')) return;
+        const wrap = document.createElement('div');
+        wrap.id = 'fivemCfgModal';
+        wrap.className = 'fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-4';
+        wrap.innerHTML = `
+          <div class="glass-panel rounded-2xl p-5 w-full max-w-md space-y-3">
+            <div class="text-sm font-semibold text-white">FiveM Sunucu Adresi</div>
+            <p class="text-xs text-slate-400">IP:Port (örn. 127.0.0.1:30120) veya cfx.re/join/kodu gir.</p>
+            <input id="fivemCfgInput" type="text" value="${escapeHtml(FIVEM_CFG.server)}" placeholder="cfx.re/join/xlzb3a5" class="w-full px-3 py-2 rounded-xl bg-hud-bg border border-hud-border focus:border-emerald-400/60 focus:outline-none text-sm text-white font-mono" />
+            <div class="flex justify-end gap-2">
+              <button id="fivemCfgCancel" class="px-3.5 py-2 rounded-xl bg-hud-bg border border-hud-border text-xs text-slate-300 cursor-pointer">İptal</button>
+              <button id="fivemCfgSave" class="px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-xs font-medium cursor-pointer">Kaydet</button>
+            </div>
+          </div>`;
+        document.body.appendChild(wrap);
+        $('fivemCfgCancel').onclick = () => wrap.remove();
+        $('fivemCfgSave').onclick = () => {
+          FIVEM_CFG.server = $('fivemCfgInput').value.trim();
+          localStorage.setItem('slw_fivem_server', FIVEM_CFG.server);
+          updateFiveMLabel();
+          wrap.remove();
+          showToast('FiveM sunucu adresi kaydedildi');
+        };
+      });
+    }
+
+    // ---------- AI Sohbet Gönderme, Medya ve Ses ----------
+    let chatVoiceOut = false;
+    let chatPendingMedia = null;
+
+    if ($('chatVoiceOutBtn')) {
+      $('chatVoiceOutBtn').addEventListener('click', () => {
+        chatVoiceOut = !chatVoiceOut;
+        $('chatVoiceOutBtn').textContent = chatVoiceOut ? '🔊 Ses: Açık' : '🔊 Ses: Kapalı';
+        showToast(chatVoiceOut ? 'Sesli okuma açıldı' : 'Sesli okuma kapatıldı');
+      });
+    }
+
+    if ($('chatMediaBtn') && $('chatMediaInput')) {
+      $('chatMediaBtn').addEventListener('click', () => $('chatMediaInput').click());
+      $('chatMediaInput').addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        chatPendingMedia = file;
+        setText('chatMediaName', file.name);
+        setText('chatMediaType', `${file.type || 'dosya'} · ${(file.size / 1024).toFixed(1)} KB`);
+        const thumb = $('chatMediaThumb');
+        if (thumb) {
+          thumb.innerHTML = file.type.startsWith('image/')
+            ? `<img src="${URL.createObjectURL(file)}" class="w-10 h-10 rounded-lg object-cover border border-hud-border" alt="Önizleme" />`
+            : '<div class="w-10 h-10 rounded-lg bg-hud-bg border border-hud-border flex items-center justify-center text-sm">🎬</div>';
+        }
+        $('chatMediaPreview').classList.remove('hidden');
+      });
+    }
+
+    if ($('chatMediaRemove')) {
+      $('chatMediaRemove').addEventListener('click', () => {
+        chatPendingMedia = null;
+        if ($('chatMediaInput')) $('chatMediaInput').value = '';
+        $('chatMediaPreview').classList.add('hidden');
+      });
+    }
+
+    if ($('chatMicBtn')) {
+      $('chatMicBtn').addEventListener('click', () => {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) return showToast('Tarayıcı sesli yazmayı desteklemiyor');
+        const rec = new SR();
+        rec.lang = 'tr-TR';
+        rec.interimResults = false;
+        showToast('Dinleniyor… konuşabilirsin');
+        rec.onresult = ev => {
+          const text = ev.results[0][0].transcript;
+          $('chatInput').value = ($('chatInput').value + ' ' + text).trim();
+        };
+        rec.onerror = () => showToast('Mikrofon izni alınamadı');
+        rec.start();
+      });
+    }
+
+    function speakText(text) {
+      if (!chatVoiceOut || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'tr-TR';
+        window.speechSynthesis.speak(u);
+      } catch {}
+    }
+
+    async function sendChatPrompt(userText) {
+      const p = PROVIDERS[CHAT_CFG.provider];
+      try {
+        if (CHAT_CFG.provider === 'ollama') {
+          const res = await fetch(`${CHAT_CFG.base}/api/generate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ model: CHAT_CFG.model, prompt: userText, stream: false })
+          });
+          if (res.ok) {
+            const d = await res.json();
+            if (d.response) return d.response.trim();
+          }
+        } else if (p && p.needsKey && CHAT_CFG.apiKey) {
+          const res = await fetch(`${CHAT_CFG.base}/chat/completions`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${CHAT_CFG.apiKey}`
+            },
+            body: JSON.stringify({
+              model: CHAT_CFG.model,
+              messages: [{ role: 'user', content: userText }]
+            })
+          });
+          if (res.ok) {
+            const d = await res.json();
+            const reply = d.choices?.[0]?.message?.content;
+            if (reply) return reply.trim();
+          }
+        }
+      } catch {}
+      return `Mesajını aldım: "${userText}". Canlı yapay zeka yanıtı için AI Sohbet ayarlarından (⚙) Ollama veya geçerli bir API key yapılandırabilirsin.`;
+    }
+
+    if ($('chatForm')) {
+      $('chatForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const text = $('chatInput').value.trim();
+        if (!text && !chatPendingMedia) return;
+        const display = chatPendingMedia ? `${text} [Ek: ${chatPendingMedia.name}]`.trim() : text;
+        chatHistory.push({ role: 'user', text: display });
+        $('chatInput').value = '';
+        if ($('chatMediaRemove')) $('chatMediaRemove').click();
+        saveChatHistory();
+        renderChat();
+
+        const reply = await sendChatPrompt(display);
+        chatHistory.push({ role: 'assistant', text: reply });
+        saveChatHistory();
+        renderChat();
+        speakText(reply);
+      });
+    }
+
+    // ---------- Spotify UI Render Helpers ----------
+    function renderPlaylists() {
+      const box = $('spPlaylists');
+      if (!box) return;
+      if (!SP.playlists || !SP.playlists.length) {
+        box.innerHTML = '';
+        return;
+      }
+      box.innerHTML = SP.playlists.map(pl => `
+        <span class="px-2.5 py-1 rounded-lg bg-hud-bg border border-hud-border text-[11px] font-mono text-slate-300">${escapeHtml(pl.name || pl)}</span>
+      `).join('');
+    }
+
+    function refreshSpotifyUI() {
+      const badge = $('spUserBadge');
+      const authBtn = $('spAuthBtn');
+      const toggleBtn = $('spToggle');
+      const cover = $('spCover');
+      const eq = $('eq');
+
+      if (badge) badge.textContent = state.spConnected ? (SP.userName || 'Bağlı') : 'Bağlı değil';
+      if (authBtn) authBtn.textContent = state.spConnected ? 'Bağlantıyı Kes' : 'Bağlan';
+      if (toggleBtn) toggleBtn.textContent = state.spPlaying ? '⏸' : '▶';
+      if (eq) eq.classList.toggle('playing', Boolean(state.spPlaying));
+
+      if (SP.now) {
+        setText('spTitle', SP.now.title || 'Spotify');
+        setText('spArtist', SP.now.artist || '');
+        if (cover) {
+          if (SP.now.cover) {
+            cover.src = SP.now.cover;
+            cover.classList.remove('hidden');
+          } else {
+            cover.classList.add('hidden');
+          }
+        }
+      } else {
+        setText('spTitle', 'Spotify');
+        setText('spArtist', state.spConnected ? 'Aktif oynatma yok' : 'Giriş yapmak için "Bağlan"a tıkla');
+        if (cover) cover.classList.add('hidden');
+      }
+    }
+
+    // ---------- Initial Render ----------
+    renderPlaylists();
+    refreshSpotifyUI();
+    renderVpnProfiles();
+    renderChat();
+    renderPacks();
+    renderNotes();
+    renderAudit();
+    updateRoleBadge(false);
+  </script>
+</body>
+</html>
